@@ -8,7 +8,7 @@ import requests
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
-SEASON = 2025  # Change to any target MLB season
+SEASON = 2026  # Change to any target MLB season
 
 # Assembled from parts so the subdomain ("statsapi") and "/api/v1" path aren't stripped
 SUBDOMAIN = "statsapi"
@@ -100,22 +100,26 @@ for i, (game_pk, game_date) in enumerate(unique_games.items(), start=1):
     time.sleep(0.05)
 
 all_pitching_df = pd.DataFrame(rows)
-
-# Split into a dictionary of DataFrames keyed by team abbreviation
-team_dfs = {
-    team: df.reset_index(drop=True)
-    for team, df in all_pitching_df.groupby("team")
-}
-
 print(f"Total pitching appearances: {len(all_pitching_df)}")
-print(team_dfs["TEX"].columns)
+
+
+# %%
+all_pitching_df = all_pitching_df.drop_duplicates(subset=["game_pk", "team_id", "player_id"], keep="first").reset_index(drop=True)
+
+sample = pd.read_csv("playersamplelist.csv")
+all_pitching_df = all_pitching_df[all_pitching_df["player_id"].isin(sample["mlbID"])].reset_index(drop=True).sort_values(by=["player_name", "game_date"]).reset_index(drop=True)
+all_pitching_df = all_pitching_df[all_pitching_df["is_starter"] == True]
+all_pitching_df = all_pitching_df.drop(columns=["team_id", "opponent_id", "appearance_order", "is_starter", "note", "summary", 'gamesPlayed', 'gamesStarted',
+       'flyOuts', 'groundOuts', 'airOuts', 'intentionalWalks', 'caughtStealing', 'stolenBases', 'stolenBasePercentage', 'saves', 'saveOpportunities', 'holds', 'blownSaves', 'gamesPitched', 'completeGames','hitBatsmen', 'balks', 'wildPitches', 'pickoffs', 'rbi',
+       'gamesFinished', 'shutouts', 'inheritedRunners', 'inheritedRunnersScored', 'catchersInterference', 'sacBunts', 'sacFlies', 'passedBall', 'popOuts', 'lineOuts'])
+print(all_pitching_df.head())
+
 
 
 # %%
 from pathlib import Path
 output_dir = Path.cwd()
 output_dir.mkdir(exist_ok=True)
-all_pitching_df.to_csv(output_dir / "pitchinggamelogs.csv", index=False)
-
+all_pitching_df.to_csv(output_dir / "26gamelogs.csv", index=False)
 
 
